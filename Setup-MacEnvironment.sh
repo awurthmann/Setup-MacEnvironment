@@ -384,6 +384,17 @@ while IFS= read -r line; do
     brewApps+=("$line")
 done < <(brew list --version | awk '{ print $1 }')
 
+# Match complete Homebrew package names in the inventory, not substrings.
+brew_app_installed() {
+    local requested="$1" app
+    for app in "${brewApps[@]}"; do
+        if [[ "$app" == "$requested" ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 ###Standard App Installs
 STDAPPS=( "Slack:slack"
         "Google Chrome:google-chrome"
@@ -409,7 +420,7 @@ for stdapp in "${STDAPPS[@]}" ; do
     KEY="${stdapp%%:*}"
     VALUE="${stdapp##*:}"
 
-    if [[ ! " ${brewApps[@]} " =~ " ${VALUE} " ]]; then
+    if ! brew_app_installed "$VALUE"; then
         while true; do
             read -r -p "$(tput setaf 3)Do you wish to install $KEY? (y or n): " yn
             case $yn in
@@ -424,7 +435,7 @@ done
 ###End Standards App Installs
 
 ###VS Code Alias
-if [[ -d "/Applications/Visual Studio Code.app" ]] || [[ " ${brewApps[@]} " =~ " visual-studio-code " ]]; then
+if [[ -d "/Applications/Visual Studio Code.app" ]] || brew_app_installed "visual-studio-code"; then
     if ! grep -q "alias code=" "$HOME/.zshrc" 2>/dev/null; then
         echo "" >> "$HOME/.zshrc"
         echo "# Added by $USER" >> "$HOME/.zshrc"
@@ -438,7 +449,7 @@ fi
 ###End VS Code Alias
 
 ###PyCharm Alias
-if [[ -d "/Applications/PyCharm CE.app" ]] || [[ " ${brewApps[@]} " =~ " pycharm-ce " ]]; then
+if [[ -d "/Applications/PyCharm CE.app" ]] || brew_app_installed "pycharm-ce"; then
     if ! grep -q "alias pycharm=" "$HOME/.zshrc" 2>/dev/null; then
         echo "" >> "$HOME/.zshrc"
         echo "# Added by $USER" >> "$HOME/.zshrc"
@@ -463,7 +474,7 @@ for msapp in "${MSAPPS[@]}" ; do
     KEY="${msapp%%:*}"
     VALUE="${msapp##*:}"
 
-    if [[ ! " ${brewApps[@]} " =~ " ${VALUE} " ]]; then
+    if ! brew_app_installed "$VALUE"; then
         while true; do
             read -r -p "$(tput setaf 3)Do you wish to install Microsoft $KEY? (y or n): " yn
             case $yn in
@@ -487,7 +498,7 @@ for sectool in "${SECTOOLS[@]}" ; do
     KEY="${sectool%%:*}"
     VALUE="${sectool##*:}"
 
-    if [[ ! " ${brewApps[@]} " =~ " ${VALUE} " ]]; then
+    if ! brew_app_installed "$VALUE"; then
         while true; do
             read -r -p "$(tput setaf 3)Do you wish to install Security tool $KEY? (y or n): " yn
             case $yn in
@@ -502,7 +513,7 @@ done
 ###End Security Tools Installs
 
 ###TheHarvester Install
-if [[ ! " ${brewApps[@]} " =~ " theharvester " ]]; then
+if ! brew_app_installed "theharvester"; then
     while true; do
         read -r -p "$(tput setaf 3)Do you wish to install Security tool TheHarvester? (y or n): " yn
         case $yn in
@@ -516,7 +527,7 @@ fi
 ###End TheHarvester Install
 
 ###Wireshark Install
-if [[ ! " ${brewApps[@]} " =~ " wireshark " ]]; then
+if ! brew_app_installed "wireshark"; then
     while true; do
         read -r -p "$(tput setaf 3)Do you wish to install Security app Wireshark? (y or n): " yn
         case $yn in
