@@ -1,0 +1,46 @@
+name: Security checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  security-checks:
+    name: Shell checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate Bash syntax
+        shell: bash
+        run: |
+          mapfile -d '' scripts < <(git ls-files -z -- '*.sh')
+          (("${#scripts[@]}" > 0)) || { echo "No shell scripts found"; exit 1; }
+          for script in "${scripts[@]}"; do
+            bash -n -- "./$script"
+          done
+      - name: Check ShellCheck errors
+        shell: bash
+        run: |
+          mapfile -d '' scripts < <(git ls-files -z -- '*.sh')
+          (("${#scripts[@]}" > 0)) || { echo "No shell scripts found"; exit 1; }
+          for script in "${scripts[@]}"; do
+            shellcheck --norc --shell=bash --severity=error "./$script"
+          done
+      - name: Report ShellCheck warnings
+        continue-on-error: true
+        shell: bash
+        run: |
+          mapfile -d '' scripts < <(git ls-files -z -- '*.sh')
+          (("${#scripts[@]}" > 0)) || { echo "No shell scripts found"; exit 1; }
+          for script in "${scripts[@]}"; do
+            shellcheck --norc --shell=bash --severity=warning "./$script"
+          done
