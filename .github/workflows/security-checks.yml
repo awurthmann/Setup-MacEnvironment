@@ -47,7 +47,7 @@ jobs:
 
   macos-bash-checks:
     name: macOS Bash checks
-    runs-on: macos-15
+    runs-on: macos-15-intel # Standard Intel runner; Bash behavior is architecture independent.
     timeout-minutes: 5
     steps:
       - name: Check out source
