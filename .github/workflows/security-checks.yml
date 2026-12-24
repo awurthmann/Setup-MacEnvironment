@@ -44,3 +44,56 @@ jobs:
           for script in "${scripts[@]}"; do
             shellcheck --norc --shell=bash --severity=warning "./$script"
           done
+
+  macos-bash-checks:
+    name: macOS Bash checks
+    runs-on: macos-15
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate scripts with the macOS system Bash
+        shell: /bin/bash --noprofile --norc -e -o pipefail {0}
+        run: |
+          /bin/bash --version
+          while IFS= read -r -d '' script; do
+            /bin/bash -n "./$script"
+          done < <(git ls-files -z -- '*.sh')
+      - name: Test reviewed Homebrew inventory lookup with macOS Bash
+        shell: /bin/bash --noprofile --norc -e -o pipefail {0}
+        run: |
+          # Test the reviewed helper alone; never execute the installer.
+          temp="$(mktemp -d "$RUNNER_TEMP/brew-membership.XXXXXX")"
+          trap 'rm -rf "$temp"' EXIT
+          awk '/^brew_app_installed\(\) \{$/ {printing=1} printing {print} printing && /^}$/ {exit}' \
+            Setup-MacEnvironment.sh > "$temp/actual.sh"
+          cat > "$temp/reviewed.sh" <<'BASH'
+          brew_app_installed() {
+              local requested="$1" app
+              for app in "${brewApps[@]}"; do
+                  if [[ "$app" == "$requested" ]]; then
+                      return 0
+                  fi
+              done
+              return 1
+          }
+          BASH
+          cmp "$temp/actual.sh" "$temp/reviewed.sh"
+          source "$temp/reviewed.sh"
+
+          # The installer uses an inventory snapshot; no Homebrew calls.
+          brewApps=()
+          if brew_app_installed "nmap"; then exit 1; fi
+          brewApps=("nmap" "visual-studio-code" "pycharm-ce" "wireshark" "a*b" "name with space")
+          for item in "nmap" "visual-studio-code" "pycharm-ce" "wireshark" "a*b" "name with space"; do
+            brew_app_installed "$item"
+          done
+          for item in "map" "Nmap" "code" "abc" "name" ""; do
+            if brew_app_installed "$item"; then
+              echo "Unexpected partial or nonliteral match"
+              exit 1
+            fi
+          done
+          echo "PASS: exact Homebrew inventory lookup on macOS system Bash"
